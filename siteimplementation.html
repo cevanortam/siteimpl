@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3PL Site Implementation Checklist</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f5f7; --surface: #ffffff; --surface2: #f0f1f4; --surface3: #e4e6eb;
+    --border: #dde0e8; --accent: #1d4ed8; --accent-light: #eff4ff; --text: #111827;
+    --muted: #9ca3af; --muted2: #6b7280; --radius: 10px; --success: #16a34a; --danger: #dc2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 110px; }
+
+  /* ── HEADER ── */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 22px 36px 18px; position: sticky; top: 0; z-index: 200; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .brand-line { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.18em; color: var(--accent); text-transform: uppercase; margin-bottom: 5px; }
+  header h1 { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: var(--text); }
+  .meta-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+  .meta-field { display: flex; flex-direction: column; gap: 3px; }
+  .meta-field label { font-size: 9px; font-family: 'DM Mono', monospace; letter-spacing: 0.12em; color: var(--muted2); text-transform: uppercase; }
+  .meta-field input, .meta-field select { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 5px 9px; width: 148px; outline: none; transition: border-color 0.2s; }
+  .meta-field input:focus, .meta-field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(29,78,216,0.1); }
+  .meta-field select option { background: #fff; }
+  .progress-section { display: flex; align-items: center; gap: 12px; }
+  .progress-bar-wrap { flex: 1; height: 6px; background: var(--surface3); border-radius: 99px; overflow: hidden; min-width: 100px; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #6366f1); border-radius: 99px; transition: width 0.4s ease; width: 0%; }
+  .progress-text { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--accent); white-space: nowrap; font-weight: 500; }
+  .btn-sm { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--muted2); font-family: 'DM Sans', sans-serif; font-size: 12px; padding: 5px 11px; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .btn-sm:hover { border-color: var(--muted2); color: var(--text); background: var(--surface2); }
+
+  /* ── SAVE BAR ── */
+  .save-bar { background: #eef2ff; border-bottom: 1px solid #c7d2fe; padding: 10px 36px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .save-bar-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #6366f1; text-transform: uppercase; white-space: nowrap; font-weight: 500; }
+  .save-bar input { background: #fff; border: 1px solid #c7d2fe; border-radius: 6px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 5px 10px; width: 220px; outline: none; }
+  .save-bar input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(29,78,216,0.1); }
+  .btn-save { background: var(--accent); border: none; border-radius: 6px; color: #fff; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 12px; padding: 6px 14px; cursor: pointer; transition: opacity 0.15s; white-space: nowrap; }
+  .btn-save:hover { opacity: 0.85; }
+  .autosave-indicator { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted2); display: flex; align-items: center; gap: 5px; }
+  .autosave-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .divider { width: 1px; height: 20px; background: #c7d2fe; }
+  .btn-archive { background: none; border: 1px solid #c7d2fe; border-radius: 6px; color: #6366f1; font-size: 12px; font-family: 'DM Sans', sans-serif; padding: 5px 11px; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .btn-archive:hover { background: #fff; border-color: var(--accent); color: var(--accent); }
+
+  /* ── ARCHIVE MODAL ── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 500; display: none; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 560px; max-width: 95vw; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+  .modal-header { padding: 20px 24px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 700; color: var(--text); }
+  .modal-close { background: none; border: none; color: var(--muted2); font-size: 18px; cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .modal-close:hover { color: var(--text); background: var(--surface2); }
+  .modal-body { padding: 16px 24px; overflow-y: auto; flex: 1; }
+  .snapshot-list { display: flex; flex-direction: column; gap: 8px; }
+  .snapshot-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; transition: all 0.15s; }
+  .snapshot-item:hover { border-color: #a5b4fc; background: #f5f7ff; }
+  .snapshot-info { flex: 1; min-width: 0; }
+  .snapshot-name { font-size: 14px; font-weight: 600; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  .snapshot-meta { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted2); display: flex; gap: 10px; flex-wrap: wrap; }
+  .snapshot-pct { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--accent); font-weight: 600; flex-shrink: 0; }
+  .btn-load { background: none; border: 1px solid var(--border); border-radius: 5px; color: var(--muted2); font-size: 11px; padding: 3px 9px; cursor: pointer; transition: all 0.15s; }
+  .btn-load:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+  .btn-del { background: none; border: 1px solid transparent; border-radius: 5px; color: var(--muted); font-size: 14px; padding: 2px 6px; cursor: pointer; transition: all 0.15s; }
+  .btn-del:hover { color: var(--danger); border-color: #fecaca; background: #fef2f2; }
+  .empty-state { text-align: center; padding: 32px 0; color: var(--muted2); font-size: 13px; }
+  .empty-state .empty-icon { font-size: 28px; margin-bottom: 8px; }
+
+  /* ── TOAST ── */
+  .toast { position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 18px; font-size: 13px; opacity: 0; transition: all 0.3s; z-index: 600; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.success { border-color: #86efac; color: var(--success); background: #f0fdf4; }
+  .toast.info { border-color: #a5b4fc; color: var(--accent); background: var(--accent-light); }
+
+  /* ── PILLAR TABS ── */
+  .pillar-tabs { display: flex; gap: 4px; padding: 14px 36px 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .pillar-tabs::-webkit-scrollbar { display: none; }
+  .tab-btn { flex-shrink: 0; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted2); font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; padding: 7px 11px 9px; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .tab-count { font-family: 'DM Mono', monospace; font-size: 10px; background: var(--surface3); border-radius: 99px; padding: 1px 6px; color: var(--muted2); }
+
+  /* ── MAIN ── */
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 36px 0; }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; padding: 0 0 12px; flex-wrap: wrap; gap: 10px; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted2); }
+  .btn-expand-all { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--muted2); font-family: 'DM Sans', sans-serif; font-size: 12px; padding: 5px 12px; cursor: pointer; transition: all 0.15s; }
+  .btn-expand-all:hover { border-color: var(--muted2); color: var(--text); background: var(--surface); }
+
+  /* ── PILLAR CARD ── */
+  .pillar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .pillar:hover { border-color: #c7d2fe; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .pillar-header { display: flex; align-items: center; gap: 14px; padding: 15px 20px; cursor: pointer; user-select: none; transition: background 0.15s; }
+  .pillar-header:hover { background: var(--surface2); }
+  .pillar-color-bar { width: 4px; height: 34px; border-radius: 2px; flex-shrink: 0; }
+  .pillar-icon { font-size: 19px; flex-shrink: 0; width: 30px; text-align: center; }
+  .pillar-title-block { flex: 1; min-width: 0; }
+  .pillar-number { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; }
+  .pillar-name { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; color: var(--text); }
+  .pillar-progress-ring { position: relative; width: 38px; height: 38px; flex-shrink: 0; }
+  .pillar-progress-ring svg { transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--surface3); stroke-width: 3; }
+  .ring-fill { fill: none; stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset 0.4s ease; }
+  .ring-pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'DM Mono', monospace; font-size: 9px; font-weight: 600; }
+  .pillar-chevron { color: var(--muted); font-size: 13px; transition: transform 0.25s; flex-shrink: 0; }
+  .pillar.open .pillar-chevron { transform: rotate(90deg); }
+
+  /* ── TASK LIST ── */
+  .task-list { display: none; padding: 0 20px 14px; border-top: 1px solid var(--border); background: #fafbfc; }
+  .pillar.open .task-list { display: block; }
+  .task-group-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: var(--muted2); text-transform: uppercase; padding: 13px 0 7px; border-bottom: 1px solid var(--border); margin-bottom: 4px; font-weight: 500; }
+  .task-item { display: flex; align-items: flex-start; gap: 11px; padding: 8px 7px; border-radius: 6px; transition: background 0.12s; }
+  .task-item:hover { background: #eef2ff; }
+  .task-cb { appearance: none; -webkit-appearance: none; width: 16px; height: 16px; border: 1.5px solid #d1d5db; border-radius: 4px; flex-shrink: 0; margin-top: 3px; cursor: pointer; position: relative; transition: all 0.15s; background: #fff; }
+  .task-cb:checked { background: var(--accent); border-color: var(--accent); }
+  .task-cb:checked::after { content: ''; position: absolute; left: 3px; top: 1px; width: 5px; height: 8px; border: 2px solid #fff; border-top: none; border-left: none; transform: rotate(45deg); }
+  .task-text { font-size: 13px; font-weight: 400; line-height: 1.5; color: #374151; transition: color 0.15s; flex: 1; cursor: pointer; }
+  .task-item.done .task-text { color: var(--muted); text-decoration: line-through; text-decoration-color: #d1d5db; }
+  .task-badge { font-family: 'DM Mono', monospace; font-size: 9px; padding: 2px 6px; border-radius: 99px; white-space: nowrap; flex-shrink: 0; margin-top: 4px; border: 1px solid; font-weight: 500; }
+  .badge-critical { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+  .badge-ops      { color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; }
+  .badge-legal    { color: #7c3aed; border-color: #ddd6fe; background: #f5f3ff; }
+  .badge-vendor   { color: #0e7490; border-color: #a5f3fc; background: #ecfeff; }
+  .badge-hr       { color: #15803d; border-color: #bbf7d0; background: #f0fdf4; }
+
+  /* ── SUMMARY BAR ── */
+  .summary-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 12px 36px; display: flex; align-items: center; justify-content: space-between; gap: 16px; z-index: 100; flex-wrap: wrap; box-shadow: 0 -2px 12px rgba(0,0,0,0.06); }
+  .summary-stats { display: flex; gap: 22px; flex-wrap: wrap; }
+  .stat-item { display: flex; flex-direction: column; gap: 2px; }
+  .stat-label { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+  .stat-value.accent { color: var(--accent); }
+  .stat-value.success { color: var(--success); }
+  .stat-value.muted { color: #374151; }
+  .summary-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-xlsx-export { background: #15803d; border: none; border-radius: 7px; color: #fff; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; padding: 8px 16px; cursor: pointer; transition: opacity 0.15s; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .btn-xlsx-export:hover { opacity: 0.85; }
+  .btn-xlsx-import { background: none; border: 1px solid #15803d; border-radius: 7px; color: #15803d; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; padding: 8px 16px; cursor: pointer; transition: all 0.15s; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .btn-xlsx-import:hover { background: #f0fdf4; }
+  .btn-print { background: var(--accent); border: none; border-radius: 7px; color: #fff; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; padding: 8px 16px; cursor: pointer; transition: opacity 0.15s; white-space: nowrap; }
+  .btn-print:hover { opacity: 0.85; }
+
+  @media print {
+    header, .save-bar, .pillar-tabs, .summary-bar, .toolbar, .legend, .modal-overlay, .toast { display: none !important; }
+    .pillar { page-break-inside: avoid; border: 1px solid #e5e7eb; margin-bottom: 10px; box-shadow: none; }
+    .task-list { display: block !important; background: #fff; }
+    body { background: #fff; color: #000; padding: 20px; }
+    .task-text { color: #374151 !important; }
+    .task-group-label { color: #6b7280; border-color: #e5e7eb; }
+    .pillar-name, .pillar-number { color: #111827; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-top">
+    <div>
+      <div class="brand-line">Contract Logistics · 3PL New Site Implementation</div>
+      <h1>Site Implementation Checklist</h1>
+    </div>
+    <div class="meta-row">
+      <div class="meta-field">
+        <label>Account / Customer</label>
+        <input type="text" id="metaCustomer" placeholder="Customer name" oninput="scheduleAutosave()">
+      </div>
+      <div class="meta-field">
+        <label>Site Location</label>
+        <input type="text" id="metaLocation" placeholder="City, State" oninput="scheduleAutosave()">
+      </div>
+      <div class="meta-field">
+        <label>Go-Live Target</label>
+        <input type="date" id="metaGoLive" oninput="scheduleAutosave()">
+      </div>
+      <div class="meta-field">
+        <label>Project Manager</label>
+        <input type="text" id="metaPM" placeholder="Name" oninput="scheduleAutosave()">
+      </div>
+      <div class="meta-field">
+        <label>Phase</label>
+        <select id="metaPhase" onchange="scheduleAutosave()">
+          <option>Pre-Implementation</option>
+          <option>Active Implementation</option>
+          <option>Go-Live</option>
+          <option>Hypercare</option>
+          <option>Steady State</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="progress-section">
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="mainProgressFill"></div></div>
+    <div class="progress-text" id="mainProgressText">0 / 0 tasks</div>
+    <button class="btn-sm" onclick="resetAll()">↺ Reset</button>
+  </div>
+</header>
+
+<!-- SAVE BAR -->
+<div class="save-bar">
+  <span class="save-bar-label">Save As:</span>
+  <input type="text" id="snapshotName" placeholder="e.g. Lenovo – Whitsett NC – Go-Live" />
+  <button class="btn-save" onclick="saveSnapshot()">💾 Save Snapshot</button>
+  <div class="divider"></div>
+  <div class="autosave-indicator"><div class="autosave-dot"></div><span id="autosaveLabel">Autosaving…</span></div>
+  <div class="divider"></div>
+  <button class="btn-archive" onclick="openArchive()">🗂 View Archive</button>
+</div>
+
+<!-- PILLAR TABS -->
+<div class="pillar-tabs" id="pillarTabs">
+  <button class="tab-btn active" data-filter="all" onclick="filterPillars('all', this)">
+    <span>All Pillars</span><span class="tab-count" id="tabCountAll">0</span>
+  </button>
+</div>
+
+<!-- MAIN -->
+<main>
+  <div class="toolbar">
+    <div class="legend">
+      <div class="legend-item"><span class="task-badge badge-critical">critical</span></div>
+      <div class="legend-item"><span class="task-badge badge-legal">legal</span></div>
+      <div class="legend-item"><span class="task-badge badge-ops">ops</span></div>
+      <div class="legend-item"><span class="task-badge badge-vendor">vendor</span></div>
+      <div class="legend-item"><span class="task-badge badge-hr">HR</span></div>
+    </div>
+    <button class="btn-expand-all" onclick="toggleAll()">Expand All</button>
+  </div>
+  <div id="pillarsContainer"></div>
+</main>
+
+<!-- SUMMARY BAR -->
+<div class="summary-bar">
+  <div class="summary-stats">
+    <div class="stat-item"><span class="stat-label">Total Tasks</span><span class="stat-value muted" id="statTotal">0</span></div>
+    <div class="stat-item"><span class="stat-label">Completed</span><span class="stat-value success" id="statDone">0</span></div>
+    <div class="stat-item"><span class="stat-label">Remaining</span><span class="stat-value accent" id="statLeft">0</span></div>
+    <div class="stat-item"><span class="stat-label">% Complete</span><span class="stat-value accent" id="statPct">0%</span></div>
+  </div>
+  <div class="summary-actions">
+    <button class="btn-xlsx-import" onclick="document.getElementById('xlsxImport').click()">⬆ Import XLSX</button>
+    <input type="file" id="xlsxImport" accept=".xlsx" style="display:none" onchange="importXLSX(event)">
+    <button class="btn-xlsx-export" onclick="exportXLSX()">⬇ Export XLSX</button>
+    <button class="btn-print" onclick="window.print()">🖨 Print PDF</button>
+  </div>
+</div>
+
+<!-- ARCHIVE MODAL -->
+<div class="modal-overlay" id="archiveModal" onclick="closeArchiveIfBg(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🗂 Saved Site Archives</span>
+      <button class="modal-close" onclick="closeArchive()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="snapshot-list" id="snapshotList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════
+// DATA
+// ════════════════════════════════════════
+const PILLARS = [
+  {
+    id: "commercial", name: "Commercial & Contract", icon: "🤝", color: "#f0a500",
+    groups: {
+      "Contract Execution": [
+        { text: "Master Services Agreement (MSA) executed and filed", badge: "legal" },
+        { text: "Statement of Work (SOW) finalized, scoped, and signed by both parties", badge: "legal" },
+        { text: "Rate schedule, billing structure, and invoicing cadence confirmed", badge: "legal" },
+        { text: "KPI definitions, SLA targets, and penalty/bonus clauses agreed upon in contract", badge: "critical" },
+        { text: "Liability, insurance minimums, and indemnification clauses reviewed by legal", badge: "legal" },
+        { text: "Data privacy and confidentiality agreements signed (NDA)", badge: "legal" },
+        { text: "Change order process defined and documented", badge: "ops" },
+        { text: "Contract term, renewal windows, and exit/termination conditions confirmed", badge: "legal" },
+      ],
+      "Customer Onboarding & Governance": [
+        { text: "Customer kick-off meeting held with all stakeholders present", badge: "critical" },
+        { text: "Customer org chart and key contacts (ops, IT, procurement, exec) documented", badge: "ops" },
+        { text: "Escalation matrix established (operational, billing, and executive tiers)", badge: "ops" },
+        { text: "Governance and review cadence (weekly/monthly) scheduled with customer", badge: "ops" },
+        { text: "Customer operational requirements and product profile documented", badge: "critical" },
+        { text: "Seasonal volume profiles, peak periods, and promotional surges identified", badge: "ops" },
+        { text: "Customer-specific compliance requirements identified (food safety, pharma, retail, etc.)", badge: "ops" },
+      ]
+    }
+  },
+  {
+    id: "facility", name: "Facility & Real Estate", icon: "🏭", color: "#3b82f6",
+    groups: {
+      "Site Selection & Lease": [
+        { text: "Site selection criteria defined (sq ft, dock doors, clear height, power, proximity)", badge: "critical" },
+        { text: "Lease or sub-lease agreement executed with all riders and exhibits attached", badge: "legal" },
+        { text: "Lease term, renewal options, and early exit clauses reviewed by legal", badge: "legal" },
+        { text: "Landlord vs. tenant responsibilities for build-out defined in lease", badge: "legal" },
+        { text: "Utility capacity (power, gas, water) confirmed adequate for planned operations", badge: "critical" },
+        { text: "Multi-client boundary and shared space plan reviewed (if applicable)", badge: "ops" },
+        { text: "Site survey and due diligence report completed", badge: "ops" },
+      ],
+      "Facility Readiness": [
+        { text: "Floor flatness and load-bearing capacity assessment completed", badge: "ops" },
+        { text: "Roof inspection and HVAC system assessment completed", badge: "ops" },
+        { text: "Dock levelers, dock seals, dock locks, and bumpers inspected/installed", badge: "ops" },
+        { text: "Trailer parking capacity, yard layout, and traffic flow confirmed", badge: "ops" },
+        { text: "Lighting levels meet OSHA and operational standards (30+ foot-candles in work areas)", badge: "critical" },
+        { text: "Sprinkler system reviewed for commodity storage class (ESFR, CMSA, etc.)", badge: "critical" },
+        { text: "Floor drains, spill containment, and hazmat infrastructure assessed", badge: "ops" },
+        { text: "Office space, break rooms, restrooms, and locker rooms planned and built out", badge: "hr" },
+        { text: "Compressed air lines, electrical drops, and floor outlets located per layout plan", badge: "ops" },
+      ],
+      "Permitting & Regulatory Compliance": [
+        { text: "Certificate of Occupancy obtained or confirmed current for logistics use", badge: "legal" },
+        { text: "Fire marshal inspection scheduled and passed", badge: "critical" },
+        { text: "Business operating license and local municipality permits filed", badge: "legal" },
+        { text: "Zoning compliance confirmed for distribution and warehouse use", badge: "legal" },
+        { text: "Hazardous materials storage permits obtained (if applicable)", badge: "legal" },
+        { text: "Environmental compliance review completed (Tier II reporting if applicable)", badge: "legal" },
+        { text: "Building permit for any tenant improvements obtained and closed out", badge: "legal" },
+      ]
+    }
+  },
+  {
+    id: "layout", name: "Warehouse Design & Layout", icon: "📐", color: "#a855f7",
+    groups: {
+      "Storage Design & Slotting": [
+        { text: "SKU profile received from customer (item count, dimensions, weights, velocity)", badge: "critical" },
+        { text: "ABC velocity classification completed and slotting strategy defined", badge: "critical" },
+        { text: "Storage type determined per SKU profile (selective rack, drive-in, flow rack, bulk floor)", badge: "critical" },
+        { text: "Rack configuration, aisle layout, and bin numbering scheme designed and approved", badge: "critical" },
+        { text: "Oversize, high-value, hazmat, and quarantine storage zones designated", badge: "ops" },
+        { text: "Receiving, inbound staging, and putaway flow lanes designed", badge: "ops" },
+        { text: "Returns, VAS, and rework area sized and located in layout", badge: "ops" },
+        { text: "Outbound staging and sortation area sized to peak daily shipment volume", badge: "ops" },
+        { text: "Pack/ship station layout designed (tables, printers, scales, supplies)", badge: "ops" },
+      ],
+      "Racking & Fixed Infrastructure Installation": [
+        { text: "Racking vendor selected, PO issued, and delivery scheduled", badge: "vendor" },
+        { text: "Rack engineering drawings approved (PE-stamped where jurisdiction requires)", badge: "critical" },
+        { text: "Racking installation completed and post-installation inspection passed", badge: "critical" },
+        { text: "Column protectors, end-of-aisle guards, and rack upright protectors installed", badge: "ops" },
+        { text: "Rack capacity placards and load limit signs posted per code", badge: "ops" },
+        { text: "Conveyor, sortation, or automation system designed and installed (if applicable)", badge: "vendor" },
+        { text: "Battery charging station locations selected and electrical drops confirmed", badge: "ops" },
+        { text: "Mezzanine or pick module installed and inspected (if applicable)", badge: "vendor" },
+      ],
+      "Safety Infrastructure & Signage": [
+        { text: "Emergency exit routes marked, lit, and posted per OSHA/fire code", badge: "critical" },
+        { text: "Fire extinguisher placement plan completed and units installed/tagged", badge: "critical" },
+        { text: "Floor marking plan completed (traffic lanes, pedestrian zones, staging, hazard areas)", badge: "critical" },
+        { text: "Safety and operational signage posted (PPE zones, speed limits, no-pedestrian areas)", badge: "ops" },
+        { text: "First aid stations stocked and located near all work areas", badge: "ops" },
+        { text: "AED devices installed, registered, and staff trained on use", badge: "critical" },
+        { text: "Eye wash stations installed where required by chemical handling", badge: "ops" },
+      ]
+    }
+  },
+  {
+    id: "equipment", name: "Equipment & Material Handling", icon: "🚜", color: "#f97316",
+    groups: {
+      "Lift Equipment": [
+        { text: "Forklift and reach truck requirements defined (class, capacity, quantity per shift)", badge: "critical" },
+        { text: "Equipment sourced: purchased, leased, or short-term rental arranged", badge: "vendor" },
+        { text: "Equipment delivered on site and pre-use inspection checklists completed", badge: "critical" },
+        { text: "OSHA-compliant powered industrial truck (PIT) training program in place", badge: "critical" },
+        { text: "Operator certification records completed and filed for all lift operators", badge: "critical" },
+        { text: "Forklift preventive maintenance (PM) schedule and vendor established", badge: "ops" },
+        { text: "Fuel infrastructure confirmed: propane storage, electric charging, or diesel fueling", badge: "ops" },
+      ],
+      "Ancillary & Operational Equipment": [
+        { text: "Manual and electric pallet jacks procured in sufficient quantity", badge: "ops" },
+        { text: "Stretch wrap machines or hand-wrap stations set up at outbound", badge: "ops" },
+        { text: "Packing tables, void fill dispensers, and pack supplies sourced and stocked", badge: "ops" },
+        { text: "Floor scales, bench scales, and in-motion scales calibrated and certified", badge: "ops" },
+        { text: "Tape guns, strapping machines, and banding equipment deployed", badge: "ops" },
+        { text: "Trash compactor or baler installed and vendor contracted for removal", badge: "vendor" },
+        { text: "Dock equipment confirmed: dock plates, trailer stands, yard jockeys", badge: "ops" },
+        { text: "PPE stock (safety glasses, gloves, hi-vis vests, steel-toe policy) in place", badge: "hr" },
+      ]
+    }
+  },
+  {
+    id: "it", name: "IT & Systems", icon: "💻", color: "#06b6d4",
+    groups: {
+      "Network & Infrastructure": [
+        { text: "ISP vendor selected, primary and redundant internet circuits provisioned", badge: "critical" },
+        { text: "Network rack, managed switches, router, and firewall installed and configured", badge: "vendor" },
+        { text: "Wireless access point (WAP) site survey completed and APs deployed", badge: "critical" },
+        { text: "RF signal coverage validated across full warehouse floor, docks, and yard", badge: "critical" },
+        { text: "VLAN segmentation, network security policies, and firewall rules configured", badge: "ops" },
+        { text: "VPN or MPLS connectivity to corporate and customer systems established", badge: "ops" },
+        { text: "UPS / backup power for server closet and network equipment installed", badge: "ops" },
+        { text: "IT hardware asset inventory completed and asset tags applied", badge: "ops" },
+        { text: "Structured cabling (Cat6/fiber) runs completed and labeled", badge: "vendor" },
+      ],
+      "WMS / ERP Configuration": [
+        { text: "WMS platform confirmed and customer account created (SAP EWM, Manhattan, Blue Yonder, etc.)", badge: "critical" },
+        { text: "Warehouse structure configured: bins, zones, sections, and storage types", badge: "critical" },
+        { text: "Material master / SKU catalog imported, validated, and matched to customer data", badge: "critical" },
+        { text: "Inbound process flows (PO receipt, unload, inspection, putaway) configured and tested", badge: "critical" },
+        { text: "Outbound process flows (order release, wave, pick, pack, ship confirm) configured and tested", badge: "critical" },
+        { text: "Wave management, work assignment, and task interleaving rules configured", badge: "ops" },
+        { text: "Returns, reverse logistics, and VAS flows configured in WMS", badge: "ops" },
+        { text: "Label templates (carton, pallet, shipping label) configured per customer and carrier specs", badge: "ops" },
+        { text: "Inventory adjustment, cycle count, and physical inventory workflows configured", badge: "ops" },
+        { text: "User accounts, roles, and permission sets created for all staff levels", badge: "ops" },
+        { text: "WMS end-to-end testing completed and defects resolved", badge: "critical" },
+      ],
+      "EDI & System Integrations": [
+        { text: "EDI transaction set requirements documented (850, 856, 940, 943, 944, 945, 997, etc.)", badge: "critical" },
+        { text: "EDI trading partner mapping and testing completed with customer", badge: "critical" },
+        { text: "Carrier integrations (TMS or parcel APIs: FedEx, UPS, LTL) tested end-to-end", badge: "vendor" },
+        { text: "Customer ERP-to-WMS interface (orders in, inventory out) validated", badge: "critical" },
+        { text: "Billing data feed and 3PL invoice generation tested and approved", badge: "ops" },
+        { text: "Exception, error, and alert notifications routed to correct recipients", badge: "ops" },
+        { text: "Data backup and disaster recovery plan documented and tested", badge: "ops" },
+      ],
+      "Workstations & Devices": [
+        { text: "Office and supervisor desktops/laptops deployed and domain-joined", badge: "ops" },
+        { text: "RF handheld scanners provisioned, licensed, and tested in WMS", badge: "ops" },
+        { text: "Label printers (Zebra, SATO, etc.) configured per zone and tested", badge: "ops" },
+        { text: "Office printers and document scanners deployed", badge: "ops" },
+        { text: "Time and attendance system (time clocks or app) configured and tested", badge: "hr" },
+        { text: "Phone system and site communication (walkie-talkies/radios) deployed", badge: "ops" },
+      ]
+    }
+  },
+  {
+    id: "hr", name: "Staffing & Human Resources", icon: "👥", color: "#22c55e",
+    groups: {
+      "Workforce Planning": [
+        { text: "Labor model built: headcount by shift, role, and volume tier", badge: "critical" },
+        { text: "Site org chart defined (site manager, supervisors, leads, associates)", badge: "critical" },
+        { text: "Wage rates benchmarked to local labor market and approved", badge: "critical" },
+        { text: "Shift schedule designed to align with customer inbound/outbound SLA windows", badge: "ops" },
+        { text: "Temp agency vs. direct hire strategy confirmed", badge: "critical" },
+        { text: "Peak staffing surge plan documented and agency capacity committed", badge: "ops" },
+        { text: "Overtime policy and escalation triggers defined", badge: "hr" },
+      ],
+      "Recruitment & Onboarding": [
+        { text: "Job descriptions created for all roles and posted to recruiting channels", badge: "hr" },
+        { text: "Temp agency contract(s) executed with rate card and service terms", badge: "legal" },
+        { text: "Pre-employment screening process defined (background check, drug test, physical)", badge: "hr" },
+        { text: "New hire onboarding and orientation schedule built", badge: "hr" },
+        { text: "Site safety orientation program scripted and delivered to all staff pre-go-live", badge: "critical" },
+        { text: "I-9 / E-Verify compliance process established", badge: "legal" },
+        { text: "Employee handbook, site rules, and attendance policy distributed and signed", badge: "hr" },
+        { text: "Payroll setup completed: pay period, bank, and HRIS entry", badge: "hr" },
+      ],
+      "Training": [
+        { text: "Role-specific WMS training curriculum built (receiving, picking, shipping, supervisor)", badge: "ops" },
+        { text: "SOP training delivered for all operational roles before go-live", badge: "critical" },
+        { text: "Forklift operator certification training completed for all lift operators", badge: "critical" },
+        { text: "OSHA 10-hour or site safety awareness training completed for all staff", badge: "critical" },
+        { text: "Supervisor / lead train-the-trainer sessions completed", badge: "ops" },
+        { text: "Customer product-specific handling training provided (fragile, refrigerated, high-value)", badge: "ops" },
+        { text: "Training completion records filed per employee", badge: "hr" },
+      ]
+    }
+  },
+  {
+    id: "operations", name: "Operations & SOPs", icon: "⚙️", color: "#ec4899",
+    groups: {
+      "Standard Operating Procedures": [
+        { text: "Inbound (trailer check-in, unloading, receiving, inspection, putaway) SOP written and approved", badge: "critical" },
+        { text: "Outbound (order pick, pack, stage, load, ship confirm) SOP written and approved", badge: "critical" },
+        { text: "Inventory management and cycle count SOP finalized and distributed", badge: "critical" },
+        { text: "Returns and reverse logistics SOP documented and trained", badge: "ops" },
+        { text: "Value-added services (kitting, labeling, repacking, display building) SOP documented", badge: "ops" },
+        { text: "Damage, shortage, and exception handling procedures defined", badge: "ops" },
+        { text: "Yard management and trailer check-in/out procedure documented", badge: "ops" },
+        { text: "Housekeeping and 5S standards established and posted", badge: "ops" },
+        { text: "End-of-shift and end-of-day checklist created for all roles", badge: "ops" },
+      ],
+      "KPIs & Performance Management": [
+        { text: "KPI dashboard designed and all data sources confirmed", badge: "critical" },
+        { text: "Inbound productivity targets defined (units/hr, lines/hr, dock-to-stock cycle time)", badge: "ops" },
+        { text: "Outbound order fulfillment and on-time ship percentage targets confirmed", badge: "ops" },
+        { text: "Inventory accuracy target and count frequency defined per contract", badge: "ops" },
+        { text: "Labor cost per unit / cost per order baseline established", badge: "ops" },
+        { text: "Weekly ops review reporting template built and approved by customer", badge: "ops" },
+        { text: "Productivity incentive or performance management program defined", badge: "hr" },
+      ],
+      "Carrier & Transportation Management": [
+        { text: "Approved carrier list confirmed with customer for inbound and outbound", badge: "ops" },
+        { text: "Customer routing guide reviewed and distributed to ops team", badge: "ops" },
+        { text: "Dock appointment scheduling process (system or manual) implemented", badge: "ops" },
+        { text: "BOL, ASN, packing list, and carrier label requirements documented", badge: "ops" },
+        { text: "Carrier and driver check-in / security and ID verification process established", badge: "ops" },
+        { text: "Freight claims process and responsibility defined in contract", badge: "legal" },
+        { text: "Parcel manifesting process (FedEx/UPS end-of-day) tested and confirmed", badge: "ops" },
+      ]
+    }
+  },
+  {
+    id: "inventory", name: "Inventory & Customer Stock", icon: "📦", color: "#facc15",
+    groups: {
+      "Pre-Receipt Planning": [
+        { text: "Opening inventory quantity and in-transit stock confirmed with customer", badge: "critical" },
+        { text: "First receipt date and expected inbound volume communicated to operations team", badge: "critical" },
+        { text: "Product classification confirmed: standard, hazmat, controlled, refrigerated, high-value", badge: "critical" },
+        { text: "Temperature or humidity storage requirements identified and facility confirmed capable", badge: "ops" },
+        { text: "Lot, serial number, and expiration date tracking requirements confirmed in WMS", badge: "ops" },
+        { text: "Catch-weight, variable-weight, or special handling requirements identified", badge: "ops" },
+        { text: "Packaging specifications and master carton/pallet configurations loaded into WMS", badge: "ops" },
+      ],
+      "Inventory Controls": [
+        { text: "Opening physical inventory count process planned (timing, resources, method)", badge: "critical" },
+        { text: "Cycle count program configured in WMS (ABC frequency: daily/weekly/quarterly)", badge: "ops" },
+        { text: "Inventory reconciliation report format agreed upon with customer", badge: "ops" },
+        { text: "Stock adjustment authorization matrix defined (who can approve adjustments and at what level)", badge: "ops" },
+        { text: "Inventory shrinkage and loss liability thresholds defined per contract", badge: "legal" },
+        { text: "FIFO / FEFO / LIFO lot rotation rules configured and validated in WMS", badge: "ops" },
+        { text: "Vendor compliance and receiving inspection standards documented", badge: "ops" },
+      ]
+    }
+  },
+  {
+    id: "safety", name: "Safety, Security & Compliance", icon: "🛡️", color: "#ef4444",
+    groups: {
+      "Health & Safety": [
+        { text: "Site safety coordinator or EHS lead assigned before go-live", badge: "critical" },
+        { text: "All OSHA required postings displayed (300 log, poster, emergency contacts)", badge: "critical" },
+        { text: "Incident, near-miss, and first-aid reporting process established and trained", badge: "critical" },
+        { text: "Emergency action plan (EAP) written, posted, and drilled with all staff", badge: "critical" },
+        { text: "Lock-out / tag-out (LOTO) procedures documented for all applicable equipment", badge: "critical" },
+        { text: "Ergonomic assessment completed for repetitive lift and material handling tasks", badge: "ops" },
+        { text: "Heat illness prevention plan in place (if applicable to climate or season)", badge: "ops" },
+        { text: "Worker's compensation carrier confirmed and incident investigation process defined", badge: "hr" },
+        { text: "SDS (Safety Data Sheet) binder maintained for all hazardous materials on site", badge: "critical" },
+      ],
+      "Physical Security": [
+        { text: "Access control system installed (key card, PIN, or biometric) for all entry points", badge: "critical" },
+        { text: "CCTV / security camera coverage plan designed and cameras installed", badge: "ops" },
+        { text: "Perimeter fencing and yard gate control adequate for site risk profile", badge: "ops" },
+        { text: "Visitor and contractor sign-in / badging and escort process established", badge: "ops" },
+        { text: "High-value product secure cage, vault, or locked area designated (if required)", badge: "ops" },
+        { text: "After-hours alarm system installed, tested, and monitoring vendor confirmed", badge: "critical" },
+        { text: "Security guard or patrol schedule defined (if required by customer or facility)", badge: "ops" },
+        { text: "Cargo theft prevention procedures documented (seal verification, driver ID check)", badge: "ops" },
+      ],
+      "Regulatory & Customer Compliance": [
+        { text: "Customer-required compliance program confirmed (FDA, FSMA, GMP, CTPAT, C-TPAT, etc.)", badge: "legal" },
+        { text: "Customs / import compliance requirements reviewed (if handling international freight)", badge: "legal" },
+        { text: "Food safety or pharmaceutical handling certifications in place (if applicable)", badge: "legal" },
+        { text: "C-TPAT or supply chain security program enrollment confirmed (if customer requires)", badge: "legal" },
+        { text: "Insurance certificates provided to customer and landlord per contract requirements", badge: "legal" },
+      ]
+    }
+  },
+  {
+    id: "billing", name: "Billing & Financial Setup", icon: "💰", color: "#34d399",
+    groups: {
+      "Rate Structure & Billing Setup": [
+        { text: "Rate card finalized: storage, handling (inbound/outbound), VAS, fuel, accessorial fees", badge: "critical" },
+        { text: "Billing system configured with customer account, rate table, and invoice template", badge: "ops" },
+        { text: "Billing triggers confirmed per activity: receipts, shipments, storage occupancy, labor", badge: "ops" },
+        { text: "First invoice timing and billing cycle agreed upon with customer (weekly/monthly)", badge: "ops" },
+        { text: "Purchase order or cost center requirements from customer for invoicing confirmed", badge: "legal" },
+        { text: "Accounts receivable contact and remittance process established", badge: "ops" },
+      ],
+      "Cost Control & P&L Setup": [
+        { text: "Site-level P&L template built with labor, occupancy, equipment, and overhead lines", badge: "critical" },
+        { text: "Budget vs. actuals review cadence established for site management", badge: "ops" },
+        { text: "Labor cost per unit baseline established against contractual rate", badge: "ops" },
+        { text: "Fully loaded labor rate (wages, benefits, workers comp, overhead) calculated", badge: "ops" },
+        { text: "Open book / closed book billing model confirmed and controls in place", badge: "legal" },
+        { text: "Cost savings / gain-share mechanism defined (if applicable per contract)", badge: "legal" },
+      ]
+    }
+  },
+  {
+    id: "goLive", name: "Go-Live & Hypercare", icon: "🚀", color: "#818cf8",
+    groups: {
+      "Pre-Go-Live Validation": [
+        { text: "End-to-end pilot run (ghost run / parallel test) completed successfully", badge: "critical" },
+        { text: "User Acceptance Testing (UAT) formally signed off by customer", badge: "critical" },
+        { text: "All open IT and systems defects resolved or formally risk-accepted", badge: "critical" },
+        { text: "Full staffing in place and trained for go-live day and first week", badge: "critical" },
+        { text: "Go-live readiness checklist reviewed with all team leads and signed off", badge: "critical" },
+        { text: "Contingency plan and rollback procedure documented and communicated", badge: "ops" },
+        { text: "Customer and internal stakeholders formally notified of go-live date", badge: "ops" },
+        { text: "Opening inventory count completed and loaded in WMS", badge: "critical" },
+      ],
+      "Go-Live Execution": [
+        { text: "Executive sponsor or project lead on-site or on call for go-live day", badge: "ops" },
+        { text: "Dedicated IT support resource on-site for systems triage during go-live", badge: "critical" },
+        { text: "First receipts processed, putaway confirmed, and inventory validated in WMS", badge: "critical" },
+        { text: "First outbound orders picked, packed, shipped, and EDI confirmed end-to-end", badge: "critical" },
+        { text: "Issue log maintained with owner assigned and resolution time tracked in real-time", badge: "ops" },
+        { text: "End-of-day go-live debrief held with ops team and customer stakeholders", badge: "ops" },
+      ],
+      "Hypercare (Weeks 1–4)": [
+        { text: "Daily ops call cadence with customer established for first two weeks post go-live", badge: "ops" },
+        { text: "KPI performance tracked daily and reported against SLA baseline targets", badge: "ops" },
+        { text: "Open issues list maintained, prioritized, and reported weekly to customer", badge: "ops" },
+        { text: "Labor performance assessed daily; staffing adjustments made as volume patterns emerge", badge: "hr" },
+        { text: "Customer escalation contact available during all operating hours in hypercare", badge: "ops" },
+        { text: "Formal 30-day post-go-live performance review scheduled with customer", badge: "ops" },
+        { text: "Lessons learned and implementation debrief documented for future site launches", badge: "ops" },
+        { text: "Transition from hypercare to steady-state governance plan confirmed with customer", badge: "ops" },
+      ]
+    }
+  }
+];
+
+// ════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════
+let checks = {};
+let autosaveTimer = null;
+const LS_AUTOSAVE = '3pl_checklist_autosave';
+const LS_ARCHIVE  = '3pl_checklist_archive';
+
+// ════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════
+function init() {
+  const container = document.getElementById('pillarsContainer');
+  const tabsEl = document.getElementById('pillarTabs');
+
+  PILLARS.forEach((pillar, pi) => {
+    // Tab
+    const tab = document.createElement('button');
+    tab.className = 'tab-btn';
+    tab.dataset.filter = pillar.id;
+    tab.onclick = () => filterPillars(pillar.id, tab);
+    tab.innerHTML = `<span class="tab-dot" style="background:${pillar.color}"></span><span>${pillar.name}</span><span class="tab-count" id="tabCount_${pillar.id}">0</span>`;
+    tabsEl.appendChild(tab);
+
+    // Card
+    const card = document.createElement('div');
+    card.className = 'pillar';
+    card.id = `pillar_${pillar.id}`;
+    const circ = 2 * Math.PI * 15;
+    card.innerHTML = `
+      <div class="pillar-header" onclick="togglePillar('${pillar.id}')">
+        <div class="pillar-color-bar" style="background:${pillar.color}"></div>
+        <div class="pillar-icon">${pillar.icon}</div>
+        <div class="pillar-title-block">
+          <div class="pillar-number">Pillar ${String(pi + 1).padStart(2, '0')}</div>
+          <div class="pillar-name">${pillar.name}</div>
+        </div>
+        <div class="pillar-progress-ring">
+          <svg width="38" height="38" viewBox="0 0 38 38">
+            <circle class="ring-bg" cx="19" cy="19" r="15"/>
+            <circle class="ring-fill" id="ring_${pillar.id}" cx="19" cy="19" r="15"
+              stroke="${pillar.color}" stroke-dasharray="${circ}" stroke-dashoffset="${circ}"/>
+          </svg>
+          <div class="ring-pct" id="ringPct_${pillar.id}" style="color:${pillar.color}">0%</div>
+        </div>
+        <div class="pillar-chevron">▶</div>
+      </div>
+      <div class="task-list" id="taskList_${pillar.id}"></div>
+    `;
+
+    const taskList = card.querySelector(`#taskList_${pillar.id}`);
+    Object.entries(pillar.groups).forEach(([groupName, tasks]) => {
+      const glabel = document.createElement('div');
+      glabel.className = 'task-group-label';
+      glabel.textContent = groupName;
+      taskList.appendChild(glabel);
+
+      tasks.forEach((task, ti) => {
+        const key = `${pillar.id}_${pi}_${ti}`;
+        checks[key] = false;
+        const bMap   = { critical:'badge-critical', ops:'badge-ops', legal:'badge-legal', vendor:'badge-vendor', hr:'badge-hr' };
+        const bLabel = { critical:'critical', ops:'ops', legal:'legal', vendor:'vendor', hr:'HR' };
+        const item = document.createElement('div');
+        item.className = 'task-item';
+        item.id = `item_${key}`;
+        item.innerHTML = `
+          <input type="checkbox" class="task-cb" id="cb_${key}" onchange="toggle('${key}', '${pillar.id}')">
+          <label class="task-text" for="cb_${key}">${task.text}</label>
+          ${task.badge ? `<span class="task-badge ${bMap[task.badge]}">${bLabel[task.badge]}</span>` : ''}
+        `;
+        taskList.appendChild(item);
+      });
+    });
+    container.appendChild(card);
+  });
+
+  loadAutosave();
+  updateStats();
+}
+
+// ════════════════════════════════════════
+// CHECKS
+// ════════════════════════════════════════
+function toggle(key, pillarId) {
+  checks[key] = document.getElementById(`cb_${key}`).checked;
+  document.getElementById(`item_${key}`).classList.toggle('done', checks[key]);
+  updateStats();
+  scheduleAutosave();
+}
+
+function getAllKeysForPillar(pid) { return Object.keys(checks).filter(k => k.startsWith(pid + '_')); }
+
+function updatePillarRing(pid) {
+  const keys = getAllKeysForPillar(pid);
+  const done = keys.filter(k => checks[k]).length;
+  const pct = keys.length ? Math.round((done / keys.length) * 100) : 0;
+  const circ = 2 * Math.PI * 15;
+  const ring = document.getElementById(`ring_${pid}`);
+  const pctEl = document.getElementById(`ringPct_${pid}`);
+  const tabCount = document.getElementById(`tabCount_${pid}`);
+  if (ring) ring.style.strokeDashoffset = circ - (pct / 100) * circ;
+  if (pctEl) pctEl.textContent = pct + '%';
+  if (tabCount) tabCount.textContent = `${done}/${keys.length}`;
+}
+
+function updateStats() {
+  const total = Object.keys(checks).length;
+  const done  = Object.values(checks).filter(Boolean).length;
+  const pct   = total ? Math.round((done / total) * 100) : 0;
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statDone').textContent  = done;
+  document.getElementById('statLeft').textContent  = total - done;
+  document.getElementById('statPct').textContent   = pct + '%';
+  document.getElementById('mainProgressFill').style.width = pct + '%';
+  document.getElementById('mainProgressText').textContent = `${done} / ${total} tasks`;
+  document.getElementById('tabCountAll').textContent = `${done}/${total}`;
+  PILLARS.forEach(p => updatePillarRing(p.id));
+}
+
+function applyChecks(savedChecks) {
+  Object.keys(checks).forEach(k => {
+    checks[k] = savedChecks[k] || false;
+    const cb = document.getElementById(`cb_${k}`);
+    const item = document.getElementById(`item_${k}`);
+    if (cb) cb.checked = checks[k];
+    if (item) item.classList.toggle('done', checks[k]);
+  });
+  updateStats();
+}
+
+function getMeta() {
+  return {
+    customer: document.getElementById('metaCustomer').value,
+    location: document.getElementById('metaLocation').value,
+    goLive:   document.getElementById('metaGoLive').value,
+    pm:       document.getElementById('metaPM').value,
+    phase:    document.getElementById('metaPhase').value,
+  };
+}
+
+function setMeta(meta) {
+  if (!meta) return;
+  document.getElementById('metaCustomer').value = meta.customer || '';
+  document.getElementById('metaLocation').value = meta.location || '';
+  document.getElementById('metaGoLive').value   = meta.goLive   || '';
+  document.getElementById('metaPM').value       = meta.pm       || '';
+  if (meta.phase) document.getElementById('metaPhase').value = meta.phase;
+}
+
+function resetAll() {
+  if (!confirm('Reset all checkboxes? This cannot be undone.')) return;
+  Object.keys(checks).forEach(k => {
+    checks[k] = false;
+    const cb = document.getElementById(`cb_${k}`);
+    const item = document.getElementById(`item_${k}`);
+    if (cb) cb.checked = false;
+    if (item) item.classList.remove('done');
+  });
+  updateStats();
+  scheduleAutosave();
+}
+
+// ════════════════════════════════════════
+// AUTOSAVE
+// ════════════════════════════════════════
+function scheduleAutosave() {
+  clearTimeout(autosaveTimer);
+  document.getElementById('autosaveLabel').textContent = 'Saving…';
+  autosaveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(LS_AUTOSAVE, JSON.stringify({ checks, meta: getMeta(), ts: Date.now() }));
+      const t = new Date();
+      document.getElementById('autosaveLabel').textContent = `Saved ${t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`;
+    } catch(e) {
+      document.getElementById('autosaveLabel').textContent = 'Save failed';
+    }
+  }, 800);
+}
+
+function loadAutosave() {
+  try {
+    const raw = localStorage.getItem(LS_AUTOSAVE);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.meta) setMeta(data.meta);
+    if (data.checks) applyChecks(data.checks);
+    const t = new Date(data.ts);
+    document.getElementById('autosaveLabel').textContent = `Last saved ${t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`;
+  } catch(e) {}
+}
+
+// ════════════════════════════════════════
+// NAMED SNAPSHOTS (ARCHIVE)
+// ════════════════════════════════════════
+function getArchive() {
+  try { return JSON.parse(localStorage.getItem(LS_ARCHIVE)) || []; } catch { return []; }
+}
+function setArchive(arr) { localStorage.setItem(LS_ARCHIVE, JSON.stringify(arr)); }
+
+function saveSnapshot() {
+  const name = document.getElementById('snapshotName').value.trim();
+  if (!name) { showToast('Enter a name for this snapshot first', 'info'); return; }
+  const total = Object.keys(checks).length;
+  const done  = Object.values(checks).filter(Boolean).length;
+  const pct   = total ? Math.round((done / total) * 100) : 0;
+  const archive = getArchive();
+  archive.unshift({ id: Date.now(), name, meta: getMeta(), checks: {...checks}, pct, done, total, ts: Date.now() });
+  setArchive(archive);
+  showToast(`✓ Saved: "${name}"`, 'success');
+}
+
+function openArchive() {
+  renderArchive();
+  document.getElementById('archiveModal').classList.add('open');
+}
+function closeArchive() { document.getElementById('archiveModal').classList.remove('open'); }
+function closeArchiveIfBg(e) { if (e.target === document.getElementById('archiveModal')) closeArchive(); }
+
+function renderArchive() {
+  const archive = getArchive();
+  const list = document.getElementById('snapshotList');
+  if (!archive.length) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">🗂</div>No saved snapshots yet.<br>Fill out a site and click <strong>Save Snapshot</strong> to archive it.</div>`;
+    return;
+  }
+  list.innerHTML = '';
+  archive.forEach(snap => {
+    const d = new Date(snap.ts);
+    const dateStr = d.toLocaleDateString([], { month:'short', day:'numeric', year:'numeric' });
+    const timeStr = d.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+    const div = document.createElement('div');
+    div.className = 'snapshot-item';
+    div.innerHTML = `
+      <div class="snapshot-info">
+        <div class="snapshot-name">${snap.name}</div>
+        <div class="snapshot-meta">
+          <span>📅 ${dateStr} ${timeStr}</span>
+          ${snap.meta?.customer ? `<span>👤 ${snap.meta.customer}</span>` : ''}
+          ${snap.meta?.location ? `<span>📍 ${snap.meta.location}</span>` : ''}
+          ${snap.meta?.phase    ? `<span>🔖 ${snap.meta.phase}</span>`    : ''}
+        </div>
+      </div>
+      <div class="snapshot-pct">${snap.pct}%</div>
+      <button class="btn-load" onclick="loadSnapshot(${snap.id})">Load</button>
+      <button class="btn-del" onclick="deleteSnapshot(${snap.id})" title="Delete">✕</button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function loadSnapshot(id) {
+  const snap = getArchive().find(s => s.id === id);
+  if (!snap) return;
+  if (!confirm(`Load "${snap.name}"? Your current progress will be replaced.`)) return;
+  setMeta(snap.meta);
+  applyChecks(snap.checks);
+  scheduleAutosave();
+  closeArchive();
+  showToast(`Loaded: "${snap.name}"`, 'info');
+}
+
+function deleteSnapshot(id) {
+  const snap = getArchive().find(s => s.id === id);
+  if (!snap) return;
+  if (!confirm(`Delete "${snap.name}"? This cannot be undone.`)) return;
+  setArchive(getArchive().filter(s => s.id !== id));
+  renderArchive();
+  showToast('Snapshot deleted', 'info');
+}
+
+// ════════════════════════════════════════
+// XLSX EXPORT
+// ════════════════════════════════════════
+function exportXLSX() {
+  const wb = XLSX.utils.book_new();
+  const meta = getMeta();
+  const total = Object.keys(checks).length;
+  const done  = Object.values(checks).filter(Boolean).length;
+
+  // ── Sheet 1: Summary ──
+  const summaryData = [
+    ['3PL Site Implementation Checklist'],
+    [],
+    ['Customer / Account', meta.customer || ''],
+    ['Site Location',      meta.location  || ''],
+    ['Go-Live Target',     meta.goLive    || ''],
+    ['Project Manager',    meta.pm        || ''],
+    ['Phase',              meta.phase     || ''],
+    ['Export Date',        new Date().toLocaleDateString()],
+    [],
+    ['Overall Progress', `${done} / ${total} tasks (${total ? Math.round(done/total*100) : 0}%)`],
+    [],
+    ['Pillar', 'Total Tasks', 'Completed', '% Complete'],
+  ];
+
+  PILLARS.forEach(pillar => {
+    const keys  = getAllKeysForPillar(pillar.id);
+    const pdone = keys.filter(k => checks[k]).length;
+    const ppct  = keys.length ? Math.round((pdone / keys.length) * 100) : 0;
+    summaryData.push([pillar.name, keys.length, pdone, ppct + '%']);
+  });
+
+  const ws1 = XLSX.utils.aoa_to_sheet(summaryData);
+  ws1['!cols'] = [{ wch: 36 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Summary');
+
+  // ── Sheet 2: Full Checklist ──
+  const clData = [
+    ['Pillar', 'Group', 'Task', 'Type', 'Status', 'Task Key'],
+  ];
+
+  PILLARS.forEach((pillar, pi) => {
+    Object.entries(pillar.groups).forEach(([groupName, tasks]) => {
+      tasks.forEach((task, ti) => {
+        const key    = `${pillar.id}_${pi}_${ti}`;
+        const status = checks[key] ? 'Complete' : 'Incomplete';
+        clData.push([pillar.name, groupName, task.text, task.badge || '', status, key]);
+      });
+    });
+  });
+
+  const ws2 = XLSX.utils.aoa_to_sheet(clData);
+  ws2['!cols'] = [{ wch: 28 }, { wch: 32 }, { wch: 72 }, { wch: 10 }, { wch: 12 }, { wch: 22 }];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Checklist');
+
+  // ── Filename ──
+  const customer = (meta.customer || 'Export').replace(/[^a-zA-Z0-9 _-]/g, '').trim();
+  const dateStr  = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `3PL_Checklist_${customer}_${dateStr}.xlsx`);
+  showToast('XLSX exported successfully', 'success');
+}
+
+// ════════════════════════════════════════
+// XLSX IMPORT
+// ════════════════════════════════════════
+function importXLSX(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const wb   = XLSX.read(e.target.result, { type: 'array' });
+      const ws   = wb.Sheets['Checklist'];
+      if (!ws) { showToast('Could not find "Checklist" sheet in this file', 'info'); return; }
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+      // Try to load meta from Summary sheet
+      const ws1 = wb.Sheets['Summary'];
+      if (ws1) {
+        const sRows = XLSX.utils.sheet_to_json(ws1, { header: 1 });
+        const metaImport = {};
+        sRows.forEach(row => {
+          if (row[0] === 'Customer / Account') metaImport.customer = row[1] || '';
+          if (row[0] === 'Site Location')      metaImport.location  = row[1] || '';
+          if (row[0] === 'Go-Live Target')     metaImport.goLive    = row[1] || '';
+          if (row[0] === 'Project Manager')    metaImport.pm        = row[1] || '';
+          if (row[0] === 'Phase')              metaImport.phase     = row[1] || '';
+        });
+        setMeta(metaImport);
+      }
+
+      // Map task keys → status from Checklist sheet (col index 4=Status, 5=Key)
+      let imported = 0;
+      const newChecks = { ...checks };
+      rows.slice(1).forEach(row => {
+        const key    = row[5];
+        const status = row[4];
+        if (key && key in newChecks) {
+          newChecks[key] = (status === 'Complete');
+          imported++;
+        }
+      });
+
+      applyChecks(newChecks);
+      scheduleAutosave();
+      showToast(`✓ Imported ${imported} tasks from XLSX`, 'success');
+    } catch(err) {
+      showToast('Failed to read XLSX — make sure it was exported from this tool', 'info');
+    }
+    event.target.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ════════════════════════════════════════
+// UI HELPERS
+// ════════════════════════════════════════
+function togglePillar(id) { document.getElementById(`pillar_${id}`).classList.toggle('open'); }
+
+let allOpen = false;
+function toggleAll() {
+  allOpen = !allOpen;
+  PILLARS.forEach(p => document.getElementById(`pillar_${p.id}`).classList.toggle('open', allOpen));
+  document.querySelector('.btn-expand-all').textContent = allOpen ? 'Collapse All' : 'Expand All';
+}
+
+function filterPillars(filterId, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  PILLARS.forEach(p => {
+    document.getElementById(`pillar_${p.id}`).style.display = (filterId === 'all' || filterId === p.id) ? '' : 'none';
+  });
+}
+
+let toastTimer;
+function showToast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.remove('show'); }, 3000);
+}
+
+init();
+</script>
+</body>
+</html>
